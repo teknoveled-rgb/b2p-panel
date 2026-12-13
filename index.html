@@ -404,10 +404,14 @@
       <label class="f">Durum
         <select name="durum" id="statusSelect"></select>
       </label>
-      <label class="f">Teslim tarihi
+      <label class="f">Son tarih
+        <input name="sonTarih" type="date">
+        <span class="hint">Girersen takvime eklenir, bir gün önce hatırlatır</span>
+      </label>
+      <label class="f">Teslim edildiği gün
         <input name="teslim" type="date">
       </label>
-      <label class="f">Not
+      <label class="f full">Not
         <input name="not" placeholder="İsteğe bağlı">
       </label>
     </div>
@@ -793,7 +797,7 @@
         return '<tr data-id="' + esc(o.id) + '">' + (showMonth ? '<td class="muted num">' + ml(o.ay, true) + '</td>' : '') +
           '<td class="name">' + esc(o.musteri) + '</td><td class="clip">' + esc(o.is) + (o.not ? '<span class="muted"> · ' + esc(o.not) + '</span>' : '') + '</td>' +
           '<td>' + slug(o.tur) + '</td><td class="r">' + int(o.adet) + '</td><td class="r">' + tlx(o.tutar) + '</td>' +
-          '<td><span class="status ' + (o.durum === DONE ? 'done' : o.durum === 'Devam ediyor' ? 'doing' : '') + '"><i></i>' + esc(o.durum) + '</span></td>' +
+          '<td><span class="status ' + (o.durum === DONE ? 'done' : o.durum === 'Devam ediyor' ? 'doing' : '') + '"><i></i>' + esc(o.durum) + '</span>' + (o.sonTarih && o.durum !== DONE ? '<span class="muted" style="margin-left:8px;font-size:12px">son ' + esc(dt(o.sonTarih)) + '</span>' : '') + '</td>' +
           '<td class="hide-sm r"><span class="mailmark' + (ln ? ' on' : '') + '" title="' + (ln ? ln + ' ilgili mail' : 'Eşleşen mail yok') + '">' + (ln ? ICON_MAIL : '') + '</span></td></tr>';
       }).join('') + '</tbody></table>' + (rows.length > lim ? '<div class="more"><button class="btn" id="showAll">Tümünü göster · ' + int(rows.length) + '</button></div>' : '');
     $('lTable').querySelectorAll('tbody tr').forEach(function (tr) { tr.onclick = function () { openForm(S.rows.filter(function (o) { return o.id === tr.getAttribute('data-id'); })[0]); }; });
@@ -953,6 +957,7 @@
           '<label class="f c2">Adet<input data-f="adet" type="number" min="1" class="num" value="' + esc(o.adet) + '"></label>' +
           '<label class="f c2">Tutar (₺)<input data-f="tutar" type="number" min="0" step="0.01" class="num" value="' + esc(o.tutar) + '"></label>' +
           '<label class="f c2">Ay<input data-f="ay" type="month" value="' + esc(o.ay) + '"></label>' +
+          '<label class="f c3">Son tarih<input data-f="sonTarih" type="date"></label>' +
           '<div class="hint c6" data-hint></div>' +
           '<div class="actions"><span class="err" data-err></span><button type="button" class="btn ghost" data-act="skip">Yoksay</button><button type="button" class="btn primary" data-act="ok">Onayla, işlere ekle</button></div>' +
           '</div></div>';
@@ -988,14 +993,14 @@
         call('dismissSuggestion', id).then(function () { S.suggestions = S.suggestions.filter(function (o) { return o.id !== id; }); counts(); renderOneriler(); toast('Yoksayıldı'); });
       };
       card.querySelector('[data-act="ok"]').onclick = function (e) {
-        var job = { is: get('is').value, musteri: get('musteri').value, tur: get('tur').value, adet: get('adet').value, tutar: get('tutar').value, ay: get('ay').value, durum: 'Devam ediyor' };
+        var job = { is: get('is').value, musteri: get('musteri').value, tur: get('tur').value, adet: get('adet').value, tutar: get('tutar').value, ay: get('ay').value, sonTarih: get('sonTarih').value, durum: 'Devam ediyor' };
         e.target.disabled = true;
         call('approveSuggestion', id, job).then(function (res) {
           var rec = JSON.parse(res); S.rows.push(rec);
           var s = S.suggestions.filter(function (o) { return o.id === id; })[0];
           if (s) (S.links[rec.id] = S.links[rec.id] || []).push({ thread: s.thread, konu: s.konu, tarih: s.tarih, gonderen: s.gonderen, durum: 'Onaylı' });
           S.suggestions = S.suggestions.filter(function (o) { return o.id !== id; });
-          aliasMap = null; counts(); renderOneriler(); toast('İşlere eklendi');
+          aliasMap = null; counts(); renderOneriler(); toast(rec.calWarn ? 'Eklendi, takvime yazılamadı' : rec.sonTarih ? 'İşlere ve takvime eklendi' : 'İşlere eklendi');
         }).catch(function (err) { card.querySelector('[data-err]').textContent = err; e.target.disabled = false; });
       };
     });
@@ -1141,7 +1146,7 @@
     if (!rec) renderPresets();
     var ay = rec ? rec.ay : (S.view === 'isler' && /^\d{4}-\d{2}$/.test(S.month) ? S.month : curMonth());
     var v = rec || { ay: ay, durum: 'Devam ediyor', adet: 1, tur: 'BB', musteri: S.view === 'isler' && S.cust ? S.cust : '' };
-    ['is', 'musteri', 'tur', 'adet', 'tutar', 'ay', 'durum', 'teslim', 'not'].forEach(function (n) { if (v[n] !== undefined && v[n] !== null) f(n).value = v[n]; });
+    ['is', 'musteri', 'tur', 'adet', 'tutar', 'ay', 'durum', 'sonTarih', 'teslim', 'not'].forEach(function (n) { if (v[n] !== undefined && v[n] !== null) f(n).value = v[n]; });
     if (rec) updateHint();
     renderJobMails(rec);
     dlg.showModal();
@@ -1152,13 +1157,13 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var job = {};
-    ['is', 'musteri', 'tur', 'adet', 'tutar', 'ay', 'durum', 'teslim', 'not'].forEach(function (n) { job[n] = f(n).value; });
+    ['is', 'musteri', 'tur', 'adet', 'tutar', 'ay', 'durum', 'sonTarih', 'teslim', 'not'].forEach(function (n) { job[n] = f(n).value; });
     if (editing) { job.id = editing.id; job.kelime = editing.kelime; }
     $('saveBtn').disabled = true; $('formErr').textContent = '';
     call('saveJob', job).then(function (res) {
       var rec = JSON.parse(res), i = S.rows.findIndex(function (o) { return o.id === rec.id; });
       if (i >= 0) S.rows[i] = rec; else S.rows.push(rec);
-      aliasMap = null; dlg.close(); toast(editing ? 'Güncellendi' : 'İş eklendi');
+      aliasMap = null; dlg.close(); toast(rec.calWarn ? 'Kaydedildi, takvime yazılamadı: ' + rec.calWarn : (editing ? 'Güncellendi' : 'İş eklendi') + (rec.sonTarih ? ', takvim güncel' : ''));
       if (!editing && S.view === 'isler' && /^\d{4}-\d{2}$/.test(S.month)) S.month = rec.ay;
       counts(); refresh();
     }).catch(function (err) { $('formErr').textContent = err; }).then(function () { $('saveBtn').disabled = false; });
