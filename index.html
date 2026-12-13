@@ -107,7 +107,12 @@
 
   /* panel karşılama */
   .welcome { text-align: center; padding: 24px 0 56px; }
-  .welcome .eyebrow { margin-bottom: 20px; }
+  .scope { display: inline-flex; gap: 28px; margin-bottom: 28px; }
+  .scope button { position: relative; height: 32px; padding: 0; border: 0; background: none; color: var(--text-3); font-size: 15px; transition: color 150ms var(--ease); }
+  .scope button:hover { color: var(--text-2); }
+  .scope button[aria-selected="true"] { color: var(--text); font-weight: 500; }
+  .scope button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; border-radius: 1px; background: var(--line); }
+  .scope button[aria-selected="true"]::after { background: var(--text); }
   .display { margin: 0 auto; max-width: 980px; font: 400 64px/1.04 var(--serif); letter-spacing: -0.025em; font-variant-numeric: lining-nums; }
   .display span { color: var(--text-3); }
   .welcome p { margin: 24px auto 0; max-width: 620px; color: var(--text-2); font-size: 17px; line-height: 27px; }
@@ -599,12 +604,17 @@
     recent = recent.slice().sort(function (a, b) { return b.tutar - a.tutar; });
     var CHECK = '<span class="check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>';
 
+    var custsY = {}; dy.forEach(function (o) { custsY[o.musteri] = 1; });
+    var monthsY = Object.keys(groupBy(dy, function (o) { return o.ay; })).length;
+    var cmp = delta == null ? '' : 'Ocak–' + AYLAR[+lastFull - 1].toLocaleLowerCase('tr-TR') + ' dönemi geçen yılın ' + (delta >= 0 ? '<b class="up">%' + delta + ' üzerinde</b>' : '<b class="down">%' + Math.abs(delta) + ' altında</b>') + '.';
+    var yearView = S.scope !== 'all';
     var h = '<section class="welcome">' +
-      '<div class="eyebrow">' + esc(ml(first)) + '’den bu yana · ' + int(months) + ' ay</div>' +
-      '<h1 class="display">' + n0.format(Math.round(total)) + ' ₺ kazandın,<br><span>' + int(Object.keys(custs).length) + ' müşteriye ' + int(sum(d, adet)) + ' iş teslim ettin.</span></h1>' +
-      '<p>' + y + ek(y) + ' <b>' + int(sum(dy, adet)) + ' iş</b> ve <b>' + tl(sum(dy, tutar)) + '</b>' +
-      (delta == null ? '' : '; ocak–' + AYLAR[+lastFull - 1].toLocaleLowerCase('tr-TR') + ' dönemi geçen yılın ' + (delta >= 0 ? '<b class="up">%' + delta + ' üzerinde</b>' : '<b class="down">%' + Math.abs(delta) + ' altında</b>')) +
-      '. Ayda ortalama ' + tl(total / Math.max(months, 1)) + '.</p>' +
+      '<div class="scope" role="tablist"><button role="tab" aria-selected="' + yearView + '" data-scope="year">' + y + '</button><button role="tab" aria-selected="' + !yearView + '" data-scope="all">Tüm zamanlar</button></div>' +
+      (yearView
+        ? '<h1 class="display">' + y + ek(y) + ' ' + n0.format(Math.round(sum(dy, tutar))) + ' ₺ kazandın,<br><span>' + int(Object.keys(custsY).length) + ' müşteriye ' + int(sum(dy, adet)) + ' iş teslim ettin.</span></h1>' +
+          '<p>' + cmp + ' Ayda ortalama ' + tl(sum(dy, tutar) / Math.max(monthsY, 1)) + '. ' + esc(mt(first)) + '’den bu yana toplam <b>' + tl(total) + '</b>, <b>' + int(Object.keys(custs).length) + ' müşteri</b>, <b>' + int(sum(d, adet)) + ' iş</b>.</p>'
+        : '<h1 class="display">' + n0.format(Math.round(total)) + ' ₺ kazandın,<br><span>' + int(Object.keys(custs).length) + ' müşteriye ' + int(sum(d, adet)) + ' iş teslim ettin.</span></h1>' +
+          '<p>' + esc(ml(first)) + '’den bu yana, ' + int(months) + ' ayda. Ayda ortalama ' + tl(total / Math.max(months, 1)) + '. ' + y + ek(y) + ' <b>' + int(sum(dy, adet)) + ' iş</b> ve <b>' + tl(sum(dy, tutar)) + '</b>.</p>') +
       '<div class="cta"><button class="btn primary lg" id="heroNew">Yeni iş ekle</button><button class="btn lg" data-go="isler">Bu ayın işleri</button></div>' +
       '</section>';
 
@@ -642,6 +652,7 @@
       '</div>';
     $('v-panel').innerHTML = h;
     $('heroNew').onclick = function () { openForm(null); };
+    $('v-panel').querySelectorAll('[data-scope]').forEach(function (b) { b.onclick = function () { S.scope = b.getAttribute('data-scope'); renderPanel(); }; });
     $('v-panel').querySelectorAll('[data-go]').forEach(function (b) {
       b.onclick = function () {
         var g = b.getAttribute('data-go');
